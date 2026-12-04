@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2024 Oracle and/or its affiliates and others.
+ * Copyright (c) 2013, 2026 Oracle and/or its affiliates and others.
  * All rights reserved.
  *
  * This program and the accompanying materials are made available under the
@@ -164,10 +164,14 @@ public class WSTestServer {
 	@OnClose
 	public void onClose(Session session) {
 		logger.log(Logger.Level.INFO,"==From WSTestServer onClose(Session)==");
+		if (!session.isOpen()) {
+			// the connection is being closed: nothing can be sent anymore
+			return;
+		}
 		try {
 			session.getBasicRemote().sendText("========WSTestServer OnClose(Session)");
 		} catch (Exception e) {
-			e.printStackTrace();
+			logger.log(Logger.Level.DEBUG, "Cannot send from onClose", e);
 		}
 	}
 
