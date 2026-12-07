@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
  /*
- * Copyright (c) 2022, 2025 Contributors to the Eclipse Foundation.
+ * Copyright (c) 2022, 2026 Contributors to the Eclipse Foundation.
  *
  * This program and the accompanying materials are made available under the
  * terms of the Eclipse Public License v. 2.0, which is available at
@@ -23,7 +23,7 @@
     <parent>
         <groupId>org.eclipse.ee4j</groupId>
         <artifactId>project</artifactId>
-        <version>2.0.3</version>
+        <version>2.0.6</version>
         <relativePath />
     </parent>
 
@@ -34,23 +34,21 @@
     <description>Aggregates dependencies and runs the Concurrency TCK on GlassFish</description>
 
     <properties>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     
-        <glassfish.runner.version>11.0.3</glassfish.runner.version>
-        <glassfish.version>8.0.2</glassfish.version>
-        <glassfish.home>${glassfish.root}/glassfish8</glassfish.home>
-        <glassfish.root>${project.build.directory}</glassfish.root>
+        <glassfish.version>9.0.0-SNAPSHOT</glassfish.version>
+        <glassfish.arquillian.version>2.2.4</glassfish.arquillian.version>
         
-        <tck.version>3.1.1</tck.version>
+        <tck.version>3.2.0-M3</tck.version>
     </properties>
-    
+
     <dependencyManagement>
         <dependencies>
+            <!-- Keeps Arquillian Core on one version; the Arquillian Container and the JUnit 5 container bring different ones. -->
             <dependency>
-                <groupId>jakarta.tck</groupId>
-                <artifactId>glassfish-runner-bom</artifactId>
-                <version>${glassfish.runner.version}</version>
+                <groupId>org.jboss.arquillian</groupId>
+                <artifactId>arquillian-bom</artifactId>
+                <version>1.10.2.Final</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -60,33 +58,37 @@
     <dependencies>
         <!-- Jakarta EE APIs -->
         <dependency>
-            <groupId>jakarta.enterprise.concurrent</groupId>
-            <artifactId>jakarta.enterprise.concurrent-api</artifactId>
+            <groupId>jakarta.concurrency</groupId>
+            <artifactId>jakarta.concurrency-api</artifactId>
+            <version>3.2.0-M3</version>
         </dependency>
 
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.2.0-M2</version>
         </dependency>
         <dependency>
             <groupId>jakarta.ejb</groupId>
             <artifactId>jakarta.ejb-api</artifactId>
+            <version>4.0.1</version>
         </dependency>
 
         <!--  The TCK  -->
         <dependency>
-            <groupId>jakarta.enterprise.concurrent</groupId>
-            <artifactId>jakarta.enterprise.concurrent-tck</artifactId>
+            <groupId>jakarta.concurrency</groupId>
+            <artifactId>jakarta.concurrency-tck</artifactId>
             <version>${tck.version}</version>
             <scope>test</scope>
         </dependency>
 
         <!--
-            The Arquillian connector that starts GlassFish and deploys archives to it.
+            The Arquillian connector that leases a GlassFish of the pool and deploys archives to it.
         -->
         <dependency>
             <groupId>ee.omnifish.arquillian</groupId>
-            <artifactId>arquillian-glassfish-server-managed</artifactId>
+            <artifactId>arquillian-glassfish-server-pool</artifactId>
+            <version>${glassfish.arquillian.version}</version>
             <scope>test</scope>
         </dependency>
 
@@ -98,16 +100,13 @@
         <dependency>
             <groupId>org.jboss.shrinkwrap.resolver</groupId>
             <artifactId>shrinkwrap-resolver-impl-maven</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-engine</artifactId>
+            <version>3.3.7</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <version>6.1.3</version>
             <scope>test</scope>
         </dependency>
 
@@ -115,70 +114,61 @@
         <dependency>
             <groupId>jakarta.tck</groupId>
             <artifactId>sigtest-maven-plugin</artifactId>
-            <version>2.6</version>
+            <version>2.7</version>
         </dependency>
 
     </dependencies>
 
     <build>
         <plugins>
+            <!--
+                Unpacks GlassFish and starts a pool of it in pre-integration-test, one slot per
+                failsafe fork, each with the users the TCK needs, and stops it after the build.
+            -->
             <plugin>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.14.0</version>
+                <groupId>ee.omnifish.arquillian</groupId>
+                <artifactId>glassfish-pool-maven-plugin</artifactId>
+                <version>${glassfish.arquillian.version}</version>
+                <extensions>true</extensions>
                 <configuration>
-                    <release>21</release>
+                    <version>${glassfish.version}</version>
+                    <edition>${glassfish.edition}</edition>
+                    <distribution>
+                        <url>${glassfish.url}</url>
+                    </distribution>
+
+                    <!-- Follows -T: mvn verify -T4 runs 4 slots, and failsafe 4 forks. -->
+                    <poolSize>${session.request.degreeOfConcurrency}</poolSize>
+
+                    <!-- The slots' JVM settings; in failsafe's systemPropertyVariables they wouldn't reach the slots. -->
+                    <maxHeapSize>2048m</maxHeapSize>
+
+                    <postBootCommands>
+                        create-file-user --groups staff:mgr j2ee --passwordfile ${project.basedir}/src/test/resources/j2ee.pass 
+                        create-file-user --groups Manager javajoe --passwordfile ${project.basedir}/src/test/resources/javajoe.pass 
+                    </postBootCommands>
                 </configuration>
             </plugin>
 
             <plugin>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>unpack-glassfish</id>
-                        <goals>
-                            <goal>unpack</goal>
-                        </goals>
-                        <phase>test-compile</phase>
-                        <configuration>
-                            <markersDirectory>${glassfish.root}/dependency-maven-plugin-markers</markersDirectory>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.glassfish.main.distributions</groupId>
-                                    <artifactId>${glassfish-artifact-id}</artifactId>
-                                    <version>${glassfish.version}</version>
-                                    <type>zip</type>
-                                    <overWrite>false</overWrite>
-                                    <outputDirectory>${glassfish.root}</outputDirectory>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <plugin>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.4</version>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>3.6.1</version>
 
                 <configuration>
                     <argLine>-Xmx768m</argLine>
 
+                    <!-- The size of the pool up started, published by up. -->
+                    <forkCount>${gf.pool.size}</forkCount>
+
                     <dependenciesToScan>
-                        <dependency>jakarta.enterprise.concurrent:jakarta.enterprise.concurrent-tck</dependency>
+                        <dependency>jakarta.concurrency:jakarta.concurrency-tck</dependency>
                     </dependenciesToScan>
+                    <!-- Failsafe only includes *IT classes by default; the TCK's test classes end in Tests. -->
+                    <includes>
+                        <include>**/*Tests.java</include>
+                    </includes>
 
                     <systemPropertyVariables>
-                        <glassfish.home>${glassfish.root}/glassfish8</glassfish.home>
-                        <glassfish.enableDerby>true</glassfish.enableDerby>
-                        <glassfish.maxHeapSize>2048m</glassfish.maxHeapSize>
-
-                        <glassfish.systemProperties>jimage.dir=${project.build.directory}/jimage</glassfish.systemProperties>
-
-                        <glassfish.postBootCommands>
-                            --passwordfile ${project.build.directory}/test-classes/j2ee.pass create-file-user --groups staff:mgr j2ee
-                            --passwordfile ${project.build.directory}/test-classes/javajoe.pass create-file-user --groups Manager javajoe
-                        </glassfish.postBootCommands>
-
                         <arquillian.xml>${project.basedir}/arquillian.xml</arquillian.xml>
                         <jimage.dir>${project.build.directory}/jimage</jimage.dir>
                     </systemPropertyVariables>
@@ -186,8 +176,15 @@
                     <!-- Groups to include i.e. web/platform -->
                     <groups>${jakarta.tck.platform}</groups>
                     <reportNameSuffix>${jakarta.tck.platform}</reportNameSuffix>
-                    <testSourceDirectory>${basedir}/src/main/java/</testSourceDirectory>
                 </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
@@ -199,14 +196,14 @@
                 <activeByDefault>true</activeByDefault>
             </activation>
             <properties>
-                <glassfish-artifact-id>glassfish</glassfish-artifact-id>
+                <!-- No glassfish.edition: unset, it's full, or for a JAR <url>, embedded. -->
                 <jakarta.tck.platform>platform</jakarta.tck.platform>
             </properties>
         </profile>
         <profile>
             <id>web</id>
             <properties>
-                <glassfish-artifact-id>web</glassfish-artifact-id>
+                <glassfish.edition>web</glassfish.edition>
                 <jakarta.tck.platform>web</jakarta.tck.platform>
             </properties>
         </profile>

@@ -22,20 +22,20 @@
     <parent>
         <groupId>org.eclipse.ee4j</groupId>
         <artifactId>project</artifactId>
-        <version>2.0.3</version>
+        <version>2.0.6</version>
         <relativePath />
     </parent>
 
     <artifactId>cdi-tck-install</artifactId>
-    <version>4.1.0-SNAPSHOT</version>
+    <version>5.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>TCK: Install Jakarta CDI TCK</name>
 
     <properties>
-        <tck.test.cdi.version>4.1.0</tck.test.cdi.version>
+        <tck.test.cdi.version>5.0.0</tck.test.cdi.version>
         <tck.test.cdi.file>cdi-tck-${tck.test.cdi.version}-dist.zip</tck.test.cdi.file>
-        <tck.test.cdi.url>https://download.eclipse.org/jakartaee/cdi/4.1/${tck.test.cdi.file}</tck.test.cdi.url>
+        <tck.test.cdi.url>https://download.eclipse.org/jakartaee/cdi/5.0/${tck.test.cdi.file}</tck.test.cdi.url>
     </properties>
 
     <build>
@@ -71,11 +71,11 @@
                             <goal>install-file</goal>
                         </goals>
                         <configuration>
-                            <groupId>jakarta.enterprise</groupId>
-                            <artifactId>cdi-tck-parent</artifactId>
-                            <version>4.1.0</version>
+                            <groupId>jakarta.cdi</groupId>
+                            <artifactId>jakarta.cdi-tck-parent</artifactId>
+                            <version>${tck.test.cdi.version}</version>
                             <packaging>pom</packaging>
-                            <file>${project.build.directory}/cdi-tck-4.1.0/artifacts/cdi-tck-parent-4.1.0.pom</file>
+                            <file>${project.build.directory}/cdi-tck-${tck.test.cdi.version}/artifacts/jakarta.cdi-tck-parent-${tck.test.cdi.version}.pom</file>
                             <generatePom>false</generatePom>
                         </configuration>
                     </execution>
@@ -87,13 +87,13 @@
                             <goal>install-file</goal>
                         </goals>
                         <configuration>
-                            <groupId>jakarta.enterprise</groupId>
-                            <artifactId>cdi-tck-api</artifactId>
-                            <version>4.1.0</version>
+                            <groupId>jakarta.cdi</groupId>
+                            <artifactId>jakarta.cdi-tck-api</artifactId>
+                            <version>${tck.test.cdi.version}</version>
                             <packaging>jar</packaging>
-                            <file>${project.build.directory}/cdi-tck-4.1.0/artifacts/cdi-tck-api-4.1.0.jar</file>
-                            <javadoc>${project.build.directory}/cdi-tck-4.1.0/artifacts/cdi-tck-api-4.1.0-javadoc.jar</javadoc>
-                            <sources>${project.build.directory}/cdi-tck-4.1.0/artifacts/cdi-tck-api-4.1.0-sources.jar</sources>
+                            <file>${project.build.directory}/cdi-tck-${tck.test.cdi.version}/artifacts/jakarta.cdi-tck-api-${tck.test.cdi.version}.jar</file>
+                            <javadoc>${project.build.directory}/cdi-tck-${tck.test.cdi.version}/artifacts/jakarta.cdi-tck-api-${tck.test.cdi.version}-javadoc.jar</javadoc>
+                            <sources>${project.build.directory}/cdi-tck-${tck.test.cdi.version}/artifacts/jakarta.cdi-tck-api-${tck.test.cdi.version}-sources.jar</sources>
                         </configuration>
                     </execution>
 
@@ -104,11 +104,11 @@
                             <goal>install-file</goal>
                         </goals>
                         <configuration>
-                            <groupId>jakarta.enterprise</groupId>
-                            <artifactId>cdi-tck-ext-lib</artifactId>
-                            <version>4.1.0</version>
+                            <groupId>jakarta.cdi</groupId>
+                            <artifactId>jakarta.cdi-tck-ext-lib</artifactId>
+                            <version>${tck.test.cdi.version}</version>
                             <packaging>jar</packaging>
-                            <file>${project.build.directory}/cdi-tck-4.1.0/artifacts/cdi-tck-ext-lib-4.1.0.jar</file>
+                            <file>${project.build.directory}/cdi-tck-${tck.test.cdi.version}/artifacts/jakarta.cdi-tck-ext-lib-${tck.test.cdi.version}.jar</file>
                         </configuration>
                     </execution>
 
@@ -119,11 +119,11 @@
                             <goal>install-file</goal>
                         </goals>
                         <configuration>
-                            <groupId>jakarta.enterprise</groupId>
-                            <artifactId>cdi-tck-core-impl</artifactId>
-                            <version>4.1.0</version>
+                            <groupId>jakarta.cdi</groupId>
+                            <artifactId>jakarta.cdi-tck-core-impl</artifactId>
+                            <version>${tck.test.cdi.version}</version>
                             <packaging>jar</packaging>
-                            <file>${project.build.directory}/cdi-tck-4.1.0/artifacts/cdi-tck-core-impl-4.1.0.jar</file>
+                            <file>${project.build.directory}/cdi-tck-${tck.test.cdi.version}/artifacts/jakarta.cdi-tck-core-impl-${tck.test.cdi.version}.jar</file>
                         </configuration>
                     </execution>
                     <execution>
@@ -133,12 +133,12 @@
                             <goal>install-file</goal>
                         </goals>
                         <configuration>
-                            <groupId>jakarta.enterprise</groupId>
-                            <artifactId>cdi-tck-core-impl</artifactId>
-                            <version>4.1.0</version>
+                            <groupId>jakarta.cdi</groupId>
+                            <artifactId>jakarta.cdi-tck-core-impl</artifactId>
+                            <version>${tck.test.cdi.version}</version>
                             <packaging>xml</packaging>
                             <classifier>suite</classifier>
-                            <file>${project.build.directory}/cdi-tck-4.1.0/artifacts/cdi-tck-core-impl-4.1.0-suite.xml</file>
+                            <file>${project.build.directory}/cdi-tck-${tck.test.cdi.version}/artifacts/jakarta.cdi-tck-core-impl-${tck.test.cdi.version}-suite.xml</file>
                             <generatePom>false</generatePom>
                         </configuration>
                     </execution>
