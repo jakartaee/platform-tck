@@ -17,8 +17,8 @@
 
     <properties>
         <cdi.tck.version>5.0.0</cdi.tck.version>
-        <glassfish.root>${project.build.directory}</glassfish.root>
         <glassfish.version>9.0.0-M4</glassfish.version>
+        <glassfish.arquillian.version>2.2.4</glassfish.arquillian.version>
         <maven.compiler.release>21</maven.compiler.release>
         <weld.version>7.0.0.Final</weld.version>
     </properties>
@@ -79,12 +79,14 @@
         </dependency>
 
         <!--
-            The Arquillian connector that starts GlassFish and deploys archives to it.
+            The Arquillian Container that leases a GlassFish of the pool and deploys archives to it.
+            As the only one on the classpath, it's Arquillian's default, and the pool plugin gives
+            it its settings, so there's no arquillian.xml.
         -->
         <dependency>
             <groupId>ee.omnifish.arquillian</groupId>
-            <artifactId>arquillian-glassfish-server-managed</artifactId>
-            <version>2.2.4</version>
+            <artifactId>arquillian-glassfish-server-pool</artifactId>
+            <version>${glassfish.arquillian.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -97,61 +99,79 @@
                 <configuration>
                     <!-- Disable annotation processor for test sources -->
                     <testCompilerArgument>-proc:none</testCompilerArgument>
+
+                    <!--
+                        The incremental check reads every classpath entry, also target/classes, which
+                        this module, without main sources, never has: it warns "I/O error reading
+                        dependency state". Without it, stale sources are still recompiled.
+                    -->
+                    <useIncrementalCompilation>false</useIncrementalCompilation>
                 </configuration>
             </plugin>
+
+            <!-- The test needs GlassFish, which only runs for Failsafe. -->
             <plugin>
-                <artifactId>maven-jar-plugin</artifactId>
-                <version>3.4.2</version>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.6.1</version>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+
+            <!--
+                Unpacks GlassFish and starts it in pre-integration-test, and stops it after the
+                build. The edition comes from the profile; a JAR -Dglassfish.url runs GlassFish
+                Embedded.
+            -->
+            <plugin>
+                <groupId>ee.omnifish.arquillian</groupId>
+                <artifactId>glassfish-pool-maven-plugin</artifactId>
+                <version>${glassfish.arquillian.version}</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <version>${glassfish.version}</version>
+                    <edition>${glassfish.edition}</edition>
+                    <distribution>
+                        <url>${glassfish.url}</url>
+                    </distribution>
+
+                    <!-- The TCK's verifier fails unless its assertions are enabled. -->
+                    <enableAssertions>:org.jboss.cdi.lang.model.tck...</enableAssertions>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>3.6.1</version>
+                <configuration>
+                    <!-- For GlassFish Embedded in-process, which runs in the test JVM; <enableAssertions> can't reach it. -->
+                    <argLine>-ea:org.jboss.cdi.lang.model.tck...</argLine>
+
+                    <!-- Failsafe only includes *IT classes by default. -->
+                    <includes>
+                        <include>**/*TckTest.java</include>
+                    </includes>
+                </configuration>
                 <executions>
                     <execution>
                         <goals>
-                            <goal>test-jar</goal>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
                         </goals>
-                        <configuration>
-                            <outputDirectory>${project.build.directory}/dependency/lib</outputDirectory>
-                            <archive>
-                                <manifest>
-                                    <addClasspath>false</addClasspath>
-                                </manifest>
-                            </archive>
-                        </configuration>
                     </execution>
                 </executions>
             </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.8.1</version>
-                <executions>
-                    <execution>
-                        <id>unpack-glassfish</id>
-                        <goals>
-                            <goal>unpack</goal>
-                        </goals>
-                        <phase>test-compile</phase>
-                        <configuration>
-                            <markersDirectory>${glassfish.root}/dependency-maven-plugin-markers</markersDirectory>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.glassfish.main.distributions</groupId>
-                                    <artifactId>${glassfish-artifact-id}</artifactId>
-                                    <version>${glassfish.version}</version>
-                                    <type>zip</type>
-                                    <overWrite>true</overWrite>
-                                    <outputDirectory>${glassfish.root}</outputDirectory>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-report-plugin</artifactId>
                 <version>3.6.1</version>
                 <configuration>
+                    <reportsDirectories>${project.build.directory}/failsafe-reports</reportsDirectories>
                     <outputDirectory>${project.build.directory}/surefire-reports</outputDirectory>
                     <outputName>test-report</outputName>
+                    <!-- No JXR report to link the test classes to. -->
+                    <linkXRef>false</linkXRef>
                 </configuration>
                 <executions>
                     <execution>
@@ -172,14 +192,18 @@
             <activation>
                 <activeByDefault>true</activeByDefault>
             </activation>
-            <properties>
-                <glassfish-artifact-id>glassfish</glassfish-artifact-id>
-            </properties>
+            <!-- No glassfish.edition: unset, it's full, or for a JAR -Dglassfish.url, embedded. -->
         </profile>
         <profile>
             <id>web</id>
             <properties>
-                <glassfish-artifact-id>web</glassfish-artifact-id>
+                <glassfish.edition>web</glassfish.edition>
+            </properties>
+        </profile>
+        <profile>
+            <id>embedded</id>
+            <properties>
+                <glassfish.edition>embedded</glassfish.edition>
             </properties>
         </profile>
     </profiles>
