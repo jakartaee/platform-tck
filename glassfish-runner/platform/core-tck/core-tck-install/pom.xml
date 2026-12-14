@@ -23,20 +23,21 @@
     <parent>
         <groupId>org.eclipse.ee4j</groupId>
         <artifactId>project</artifactId>
-        <version>2.0.4</version>
+        <version>2.0.6</version>
         <relativePath />
     </parent>
 
     <artifactId>core-tck-install</artifactId>
-    <version>11.0.0-SNAPSHOT</version>
+    <version>12.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>TCK: Install Platform Core Profile TCK</name>
 
     <properties>
-        <tck.test.core.version>11.0.0</tck.test.core.version>
+        <tck.test.core.main.version>12</tck.test.core.main.version>
+        <tck.test.core.version>${tck.test.core.main.version}.0.0.M1</tck.test.core.version>
         <tck.test.core.extra.file>jakarta-core-profile-tck-${tck.test.core.version}.zip</tck.test.core.extra.file>
-        <tck.test.core.extra.url>https://download.eclipse.org/jakartaee/coreprofile/11.0/${tck.test.core.extra.file}</tck.test.core.extra.url>
+        <tck.test.core.extra.url>https://download.eclipse.org/ee4j/jakartaee-platform/jakartaee${tck.test.core.main.version}/staged/eftl/${tck.test.core.extra.file}</tck.test.core.extra.url>
     </properties>
 
     <build>
