@@ -35,7 +35,6 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.EntityTransaction;
 import jakarta.persistence.LockModeType;
-import jakarta.persistence.Persistence;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.Query;
 import jakarta.persistence.StoredProcedureQuery;
@@ -236,26 +235,21 @@ public class Client1 extends PMClientBase {
 	 */
 		public void autoCloseableTest() throws Exception {
 		EntityManager em = null;
-		try (final EntityManagerFactory emfLocal = Persistence.createEntityManagerFactory(getPersistenceUnitName(),
-				getPersistenceUnitProperties())) {
-			try (final EntityManager emLocal = emfLocal.createEntityManager()) {
-				em = emLocal;
-				if (em == null) {
-					throw new Exception("autoCloseableTest failed: createEntityManager() returned null");
-				}
-				if (!em.isOpen()) {
-					throw new Exception("autoCloseableTest failed: EntityManager isOpen() returned false in try block");
-				}
-			} finally {
-				if (em != null && em.isOpen()) {
-					throw new Exception(
-							"autoCloseableTest failed: EntityManager isOpen() returned true outside try block");
-				}
+		try (final EntityManager emLocal = getEntityManagerFactory().createEntityManager()) {
+			em = emLocal;
+			if (em == null) {
+				throw new Exception("autoCloseableTest failed: createEntityManager() returned null");
+			}
+			if (!em.isOpen()) {
+				throw new Exception("autoCloseableTest failed: EntityManager isOpen() returned false in try block");
 			}
 		} catch (Exception f) {
 			throw f;
 		} catch (Throwable t) {
 			throw new Exception("autoCloseableTest failed with Exception", t);
+		}
+		if (em.isOpen()) {
+			throw new Exception("autoCloseableTest failed: EntityManager isOpen() returned true outside try block");
 		}
 	}
 
