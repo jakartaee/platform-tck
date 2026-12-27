@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
 
-    Copyright (c) 2021, 2025 Contributors to the Eclipse Foundation.
+    Copyright (c) 2021, 2026 Contributors to the Eclipse Foundation.
 
     This program and the accompanying materials are made available under the
     terms of the Eclipse Public License v. 2.0, which is available at
@@ -25,6 +25,11 @@ Run full TCK:
 mvn clean install
 
 
+Run it on 4 GlassFish instances at once:
+
+mvn clean install -T4
+
+
 Run all tests in test class
 
 mvn clean install -Drun.test="JAXRSBasicClientIT"
@@ -35,7 +40,7 @@ Run single test:
 mvn clean install -Drun.test="JAXRSBasicClientIT#basicAuthorizationAdminTest"
 
 
-Run single test and suspend on port 9009:
+Run single test and suspend GlassFish until a debugger attaches on port 14857:
 
 mvn clean install -Drun.test="JAXRSBasicClientIT#basicAuthorizationAdminTest" -Dglassfish.suspend
 
@@ -43,6 +48,18 @@ mvn clean install -Drun.test="JAXRSBasicClientIT#basicAuthorizationAdminTest" -D
 Run a specified group:
 
 mvn clean install -Dgroups=security
+
+
+Run on GlassFish Web, Embedded or Embedded Web:
+
+mvn clean install -Pweb
+mvn clean install -Pembedded
+mvn clean install -Pembedded-web
+
+
+Run on a GlassFish that isn't in a Maven repository, such as a nightly:
+
+mvn clean install -Dglassfish.url=https://download.eclipse.org/ee4j/glassfish/glassfish-9.0.0-SNAPSHOT-nightly.zip
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
@@ -50,7 +67,7 @@ mvn clean install -Dgroups=security
     <parent>
         <groupId>org.eclipse.ee4j</groupId>
         <artifactId>project</artifactId>
-        <version>2.0.3</version>
+        <version>2.0.6</version>
         <relativePath />
     </parent>
 
@@ -60,15 +77,28 @@ mvn clean install -Dgroups=security
     <description>This verifies the compliance of Eclipse Glassfish using the Jakarta REST standalone TCK</description>
 
     <properties>
-        <glassfish.home>${glassfish.root}/glassfish8</glassfish.home>
-        <glassfish.root>${project.build.directory}</glassfish.root>
-
-        <glassfish.version>8.0.2</glassfish.version>
-        <maven.compiler.release>17</maven.compiler.release>
+        <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <tck.version>4.0.1</tck.version>
+        <glassfish.version>9.0.0-SNAPSHOT</glassfish.version>
+        <glassfish.arquillian.version>2.2.5-SNAPSHOT</glassfish.arquillian.version>
+
+        <tck.version>5.0.0-M2</tck.version>
+
+        <!-- The Jersey of the GlassFish under test, for the tests' REST client. -->
+        <jersey.version>5.0.0-M2</jersey.version>
+
+        <!-- Where the signature test extracts the JDK's modules to. -->
+        <jimage.dir>${project.build.directory}/jdk-bundle</jimage.dir>
+
+        <!--
+            What the embedded profiles change. The jars the signature test reads the APIs from: an
+            install's modules, with the CDI API, as since REST 5.0, its annotations are also CDI
+            qualifiers and stereotypes. And the protocol of the listener the tests call.
+        -->
+        <signature.apis>${gf.pool.source}/glassfish/modules/jakarta.ws.rs-api.jar${path.separator}${gf.pool.source}/glassfish/modules/jakarta.xml.bind-api.jar${path.separator}${gf.pool.source}/glassfish/modules/jakarta.cdi-api.jar${path.separator}${gf.pool.source}/glassfish/modules/jakarta.inject-api.jar</signature.apis>
+        <glassfish.httpProtocol>http-listener-1</glassfish.httpProtocol>
     </properties>
 
     <dependencyManagement>
@@ -76,158 +106,225 @@ mvn clean install -Dgroups=security
             <dependency>
                 <groupId>org.junit</groupId>
                 <artifactId>junit-bom</artifactId>
-                <version>5.11.4</version>
+                <version>6.1.3</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
             <dependency>
                 <groupId>org.jboss.arquillian</groupId>
                 <artifactId>arquillian-bom</artifactId>
-                <version>1.10.0.Final</version>
+                <version>1.11.0.CR2</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>jakarta.ws.rs</groupId>
-                <artifactId>jakarta.ws.rs-api</artifactId>
-                <version>4.0.0</version>
+                <groupId>org.glassfish.jersey</groupId>
+                <artifactId>jersey-bom</artifactId>
+                <version>${jersey.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
         </dependencies>
     </dependencyManagement>
+
     <dependencies>
+        <!-- Brings the REST API, JUnit and Arquillian's JUnit 5 integration. -->
         <dependency>
             <groupId>jakarta.ws.rs</groupId>
             <artifactId>jakarta-restful-ws-tck</artifactId>
             <version>${tck.version}</version>
             <scope>test</scope>
         </dependency>
-
-        <!-- The Arquillian connector that starts GlassFish and deploys archives to it. -->
-        <dependency>
-            <groupId>ee.omnifish.arquillian</groupId>
-            <artifactId>arquillian-glassfish-server-managed</artifactId>
-            <version>2.1.1</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.jboss.arquillian.junit5</groupId>
-            <artifactId>arquillian-junit5-container</artifactId>
-            <scope>test</scope>
-        </dependency>
-
-        <!-- Client libs for doing HTTP requests, specifically done via the REST Client -->
-        <dependency>
-            <groupId>ee.omnifish.arquillian</groupId>
-            <artifactId>glassfish-client-ee11</artifactId>
-            <version>2.1.1</version>
-        </dependency>
-
-        <dependency>
-            <groupId>jakarta.tck</groupId>
-            <artifactId>sigtest-maven-plugin</artifactId>
-            <version>2.6</version>
-        </dependency>
-
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
         </dependency>
 
+        <!-- Provided for the TCK, but ServletTypesIT's servlet has to load to be deployed. -->
         <dependency>
-            <groupId>org.hamcrest</groupId>
-            <artifactId>hamcrest</artifactId>
-            <version>3.0</version>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.2.0-M2</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The Arquillian Container that leases a GlassFish of the pool and deploys archives to it.
+            As the only one on the classpath, it's Arquillian's default, and the pool plugin gives
+            it its settings, so there's no arquillian.xml.
+        -->
+        <dependency>
+            <groupId>ee.omnifish.arquillian</groupId>
+            <artifactId>arquillian-glassfish-server-pool</artifactId>
+            <version>${glassfish.arquillian.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The REST client the tests call GlassFish with, and test the client API on: the same
+            Jersey modules GlassFish has, and a JAXB implementation, which Jersey leaves out.
+        -->
+        <dependency>
+            <groupId>org.glassfish.jersey.core</groupId>
+            <artifactId>jersey-client</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>commons-httpclient</groupId>
-            <artifactId>commons-httpclient</artifactId>
-            <version>3.1</version>
+            <groupId>org.glassfish.jersey.inject</groupId>
+            <artifactId>jersey-hk2</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.media</groupId>
+            <artifactId>jersey-media-sse</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.media</groupId>
+            <artifactId>jersey-media-json-binding</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.media</groupId>
+            <artifactId>jersey-media-json-processing</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.media</groupId>
+            <artifactId>jersey-media-json-jackson</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.media</groupId>
+            <artifactId>jersey-media-jaxb</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.media</groupId>
+            <artifactId>jersey-media-multipart</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.sun.xml.bind</groupId>
+            <artifactId>jaxb-osgi</artifactId>
+            <version>4.0.10</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- The signature test tool. -->
+        <dependency>
+            <groupId>jakarta.tck</groupId>
+            <artifactId>sigtest-maven-plugin</artifactId>
+            <version>2.7</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
         <plugins>
-            <!-- Download and installation of the GlassFish server used for testing  -->
             <plugin>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>unpack</id>
-                        <goals>
-                            <goal>unpack</goal>
-                        </goals>
-                        <phase>pre-integration-test</phase>
-                        <configuration>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.glassfish.main.distributions</groupId>
-                                    <artifactId>${glassfish-artifact-id}</artifactId>
-                                    <version>${glassfish.version}</version>
-                                    <type>zip</type>
-                                    <overWrite>false</overWrite>
-                                    <outputDirectory>${glassfish.root}</outputDirectory>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                </executions>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.16.0</version>
+                <configuration>
+                    <!--
+                        The incremental check reads every classpath entry, also target/classes, which
+                        this module, without main sources, never has: it warns "I/O error reading
+                        dependency state". Without it, stale sources are still recompiled.
+                    -->
+                    <useIncrementalCompilation>false</useIncrementalCompilation>
+                </configuration>
             </plugin>
 
-            <!-- Configuring and running the TCK -->
+            <!--
+                Unpacks GlassFish and starts a pool of it in pre-integration-test, one slot per
+                failsafe fork, each with the users the TCK needs, and stops it after the build.
+                The edition comes from the profile.
+            -->
+            <plugin>
+                <groupId>ee.omnifish.arquillian</groupId>
+                <artifactId>glassfish-pool-maven-plugin</artifactId>
+                <version>${glassfish.arquillian.version}</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <version>${glassfish.version}</version>
+                    <edition>${glassfish.edition}</edition>
+                    <distribution>
+                        <url>${glassfish.url}</url>
+                    </distribution>
+
+                    <!-- Follows -T: mvn install -T4 runs 4 slots, and failsafe 4 forks. -->
+                    <poolSize>${session.request.degreeOfConcurrency}</poolSize>
+
+                    <!-- The slots' JVM settings; in failsafe's systemPropertyVariables they wouldn't reach the slots. -->
+                    <maxHeapSize>2048m</maxHeapSize>
+
+                    <!--
+                        With the subcommand first: GlassFish Embedded's command line would take a
+                        leading option for one of its own. For asadmin, the plugin moves the
+                        passwordfile in front.
+                    -->
+                    <postBootCommands>
+                        create-file-user --groups staff:mgr:DIRECTOR --passwordfile ${project.basedir}/src/test/resources/j2ee.pass j2ee
+                        create-file-user --groups guest:OTHERROLE --passwordfile ${project.basedir}/src/test/resources/javajoe.pass javajoe
+                        set server-config.network-config.protocols.protocol.${glassfish.httpProtocol}.http.trace-enabled=true
+                    </postBootCommands>
+                </configuration>
+            </plugin>
+
+            <!--
+                ${gf.pool.size} and ${gf.pool.source} aren't properties of this pom, so Maven
+                resolves them when the tests run, after the pool plugin published them.
+            -->
             <plugin>
                 <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.5.4</version>
+                <version>3.7.0</version>
                 <executions>
                     <execution>
-                        <id>gf-tests</id>
                         <goals>
                             <goal>integration-test</goal>
                             <goal>verify</goal>
                         </goals>
-                        <configuration>
-                            <excludes>
-                                <exclude>**/SeBootstrapIT.java</exclude>
-                            </excludes>
-
-                            <test>${run.test}</test>
-
-                            <dependenciesToScan>jakarta.ws.rs:jakarta-restful-ws-tck</dependenciesToScan>
-
-                            <systemPropertyVariables>
-                                <glassfish.home>${glassfish.root}/glassfish8</glassfish.home>
-                                <glassfish.maxHeapSize>2048m</glassfish.maxHeapSize>
-
-                                <glassfish.postBootCommands>
-                                    --passwordfile ${project.build.directory}/test-classes/j2ee.pass create-file-user --groups staff:mgr:DIRECTOR j2ee
-                                    --passwordfile ${project.build.directory}/test-classes/javajoe.pass create-file-user --groups guest:OTHERROLE javajoe
-                                    set server-config.network-config.protocols.protocol.http-listener-1.http.trace-enabled=true
-                                </glassfish.postBootCommands>
-
-                                <!--
-                                    Strangely, this TCK allows (even requires) the expected user names and passwords that are defined above
-                                    to be set as variables as well. For some reason the groups however are not set as variables.
-                                    This has puzzled developers forever, but nobody seems to know the reason for this.
-                                 -->
-                                <user>j2ee</user>
-                                <password>j2ee</password>
-                                <authuser>javajoe</authuser>
-                                <authpassword>javajoe</authpassword>
-
-                                <!-- Remnants from ancient TCK -->
-                                <webServerHost>localhost</webServerHost>
-                                <webServerPort>8080</webServerPort>
-
-                                <servlet_adaptor>org.glassfish.jersey.servlet.ServletContainer</servlet_adaptor>
-                                <porting.ts.url.class.1>ee.jakarta.tck.ws.rs.lib.implementation.sun.common.SunRIURL</porting.ts.url.class.1>
-                                <jimage.dir>${project.build.directory}/jdk-bundle</jimage.dir>
-                                <optional.tech.packages.to.ignore>jakarta.xml.bind</optional.tech.packages.to.ignore>
-                                <signature.sigTestClasspath>${glassfish.home}/glassfish/modules/jakarta.ws.rs-api.jar:${glassfish.home}/glassfish/modules/jakarta.xml.bind-api.jar:${project.build.directory}/jdk-bundle/java.base:${project.build.directory}/jdk-bundle/java.rmi:${project.build.directory}/jdk-bundle/java.sql:${project.build.directory}/jdk-bundle/java.naming</signature.sigTestClasspath>
-                            </systemPropertyVariables>
-                        </configuration>
                     </execution>
                 </executions>
+                <configuration>
+                    <!-- The size of the pool up started, published by up. -->
+                    <forkCount>${gf.pool.size}</forkCount>
+
+                    <dependenciesToScan>jakarta.ws.rs:jakarta-restful-ws-tck</dependenciesToScan>
+                    <excludes>
+                        <exclude>**/SeBootstrapIT.java</exclude>
+                    </excludes>
+
+                    <test>${run.test}</test>
+
+                    <systemPropertyVariables>
+                        <!--
+                            Strangely, this TCK allows (even requires) the expected user names and passwords that are defined above
+                            to be set as variables as well. For some reason the groups however are not set as variables.
+                            This has puzzled developers forever, but nobody seems to know the reason for this.
+                         -->
+                        <user>j2ee</user>
+                        <password>j2ee</password>
+                        <authuser>javajoe</authuser>
+                        <authpassword>javajoe</authpassword>
+
+                        <!--
+                            For the tests without a deployment, which only check they're set. After a
+                            deployment, WebServerExtension sets them to its GlassFish.
+                        -->
+                        <webServerHost>localhost</webServerHost>
+                        <webServerPort>8080</webServerPort>
+
+                        <!-- Remnants from ancient TCK -->
+                        <servlet_adaptor>org.glassfish.jersey.servlet.ServletContainer</servlet_adaptor>
+                        <porting.ts.url.class.1>ee.jakarta.tck.ws.rs.lib.implementation.sun.common.SunRIURL</porting.ts.url.class.1>
+
+                        <jimage.dir>${jimage.dir}</jimage.dir>
+                        <optional.tech.packages.to.ignore>jakarta.xml.bind</optional.tech.packages.to.ignore>
+                        <signature.sigTestClasspath>${signature.apis}${path.separator}${jimage.dir}/java.base${path.separator}${jimage.dir}/java.rmi${path.separator}${jimage.dir}/java.sql${path.separator}${jimage.dir}/java.naming</signature.sigTestClasspath>
+                    </systemPropertyVariables>
+                </configuration>
             </plugin>
         </plugins>
     </build>
@@ -238,15 +335,35 @@ mvn clean install -Dgroups=security
             <activation>
                 <activeByDefault>true</activeByDefault>
             </activation>
-            <properties>
-                <glassfish-artifact-id>glassfish</glassfish-artifact-id>
-            </properties>
+            <!-- No glassfish.edition: unset, it's full, or for a JAR -Dglassfish.url, embedded. -->
         </profile>
 
         <profile>
             <id>web</id>
             <properties>
-                <glassfish-artifact-id>web</glassfish-artifact-id>
+                <glassfish.edition>web</glassfish.edition>
+            </properties>
+        </profile>
+
+        <!--
+            GlassFish Embedded, from its JAR, where the plugin copies it. Its domain.xml names the
+            HTTP listener's protocol http-listener.
+        -->
+        <profile>
+            <id>embedded</id>
+            <properties>
+                <glassfish.edition>embedded</glassfish.edition>
+                <signature.apis>${project.build.directory}/dist/glassfish-embedded-all-${glassfish.version}.jar</signature.apis>
+                <glassfish.httpProtocol>http-listener</glassfish.httpProtocol>
+            </properties>
+        </profile>
+
+        <profile>
+            <id>embedded-web</id>
+            <properties>
+                <glassfish.edition>embedded-web</glassfish.edition>
+                <signature.apis>${project.build.directory}/dist/glassfish-embedded-web-${glassfish.version}.jar</signature.apis>
+                <glassfish.httpProtocol>http-listener</glassfish.httpProtocol>
             </properties>
         </profile>
     </profiles>
