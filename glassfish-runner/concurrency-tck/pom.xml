@@ -36,8 +36,8 @@
     <properties>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     
-        <glassfish.version>9.0.0-SNAPSHOT</glassfish.version>
-        <glassfish.arquillian.version>2.2.4</glassfish.arquillian.version>
+        <glassfish.version>9.0.0-M5</glassfish.version>
+        <glassfish.arquillian.version>2.2.5</glassfish.arquillian.version>
         
         <tck.version>3.2.0-M3</tck.version>
     </properties>

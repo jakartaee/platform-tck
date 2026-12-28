@@ -17,8 +17,8 @@
 
     <properties>
         <cdi.tck.version>5.0.0</cdi.tck.version>
-        <glassfish.version>9.0.0-M4</glassfish.version>
-        <glassfish.arquillian.version>2.2.4</glassfish.arquillian.version>
+        <glassfish.version>9.0.0-M5</glassfish.version>
+        <glassfish.arquillian.version>2.2.5</glassfish.arquillian.version>
         <maven.compiler.release>21</maven.compiler.release>
         <weld.version>7.0.0.Final</weld.version>
     </properties>
