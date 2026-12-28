@@ -58,7 +58,7 @@
             <plugin>
                 <groupId>ee.omnifish.glassfish</groupId>
                 <artifactId>glassfish-maven-plugin</artifactId>
-                <version>2.2.4</version>
+                <version>2.2.5</version>
                 <extensions>true</extensions>
                 <configuration>
                     <version>${glassfish.version}</version>

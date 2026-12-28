@@ -81,8 +81,8 @@ mvn clean install -Dglassfish.url=https://download.eclipse.org/ee4j/glassfish/gl
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <glassfish.version>9.0.0-SNAPSHOT</glassfish.version>
-        <glassfish.arquillian.version>2.2.5-SNAPSHOT</glassfish.arquillian.version>
+        <glassfish.version>9.0.0-M5</glassfish.version>
+        <glassfish.arquillian.version>2.2.5</glassfish.arquillian.version>
 
         <tck.version>5.0.0-M2</tck.version>
 
