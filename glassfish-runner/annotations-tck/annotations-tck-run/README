@@ -1,22 +1,23 @@
-//TODO: Update this file for any incomplete/incorrect information
+# Jakarta Annotations TCK on GlassFish 9
 
-The pom.xml in this folder can be used to run the Jakarta Annotations Standalone TCK 
-against Glassfish 8.0.0
+Run Maven with JDK 21 from the parent directory (`glassfish-runner/annotations-tck`).
+Maven runs `annotations-tck-install` first to download the TCK and install its test
+and source jars in your local repository. Then `annotations-tck-run` checks the
+API in the selected GlassFish distribution. The default edition is full.
 
+```sh
+mvn clean verify
+mvn clean verify -Pweb
+mvn clean verify -Pembedded
+mvn clean verify -Pembedded-web
+```
 
-Below are the instructions to run the Jakarta Annotations TCK 
+Once the TCK is installed, you can rerun these commands from `annotations-tck-run`.
+GlassFish 9.0.0-M5 ships Jakarta Annotations 3.0.0.
 
-1. Install Java17+ , set JAVAHOME
-2. Install Maven 3.6+ set M2_HOME
-3. SET PATH : add M2_HOME/bin, JAVA_HOME/bin
-eg: export PATH=$ANT_HOME/bin:$M2_HOME/bin:$JAVA_HOME/bin:
+The signature test runs in Surefire without starting GlassFish. It checks each selected
+class in static and reflection modes. The run module writes the summary
+to `target/reports/surefire.html` and detailed results to `target/surefire-reports`.
 
-4. Install the tck jar jakarta-annotations-tck-<version>.jar that is built from jakarta-tck/annotations 
-in this repository using below mvn install command:
-`mvn install:install-file -DcreateChecksum=true -Dpackaging=jar 
--Dfile=jakarta-annotations-tck-<version>.jar -DgroupId=jakartatck 
--DartifactId=jakarta-annotations-tck -Dversion=<version>`
-
-
-5. Verify the system properties set in glassfish-runner/annotations-tck/pom.xml 
-Run `mvn clean verify` from the current directory 
+Use `-Dglassfish.version=...` to select another Maven version of GlassFish or
+`-Dglassfish.url=...` to supply a distribution ZIP.

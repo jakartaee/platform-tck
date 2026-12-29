@@ -22,7 +22,7 @@
     <parent>
         <groupId>org.eclipse.ee4j</groupId>
         <artifactId>project</artifactId>
-        <version>2.0.4</version>
+        <version>2.0.6</version>
         <relativePath />
     </parent>
 
@@ -31,106 +31,151 @@
     <version>3.0.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
+    <name>GlassFish Jakarta Annotations TCK Runner</name>
+
     <properties>
-        <glassfish.version>8.0.2</glassfish.version>
-        <glassfish.toplevel.dir>glassfish8</glassfish.toplevel.dir>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <maven.compiler.release>21</maven.compiler.release>
+
+        <glassfish.version>9.0.0-M5</glassfish.version>
+        <annotations.api.jar>${glassfish.home}/glassfish/modules/jakarta.annotation-api.jar</annotations.api.jar>
+        <jimage.dir>${project.build.directory}/jdk-bundle</jimage.dir>
+
         <tck.version>3.0.0</tck.version>
     </properties>
 
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>org.junit</groupId>
-                <artifactId>junit-bom</artifactId>
-                <version>6.1.0</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
-
     <dependencies>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-        </dependency>
         <dependency>
             <groupId>jakarta.tck</groupId>
             <artifactId>annotations-tck</artifactId>
             <version>${tck.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <!-- Use the API shipped by the selected GlassFish distribution. -->
+                <exclusion>
+                    <groupId>jakarta.annotation</groupId>
+                    <artifactId>jakarta.annotation-api</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>6.1.3</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>jakarta.tck</groupId>
             <artifactId>sigtest-maven-plugin</artifactId>
-            <version>2.6</version>
+            <version>2.7</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
         <plugins>
+            <!-- The signature test uses the API from GlassFish without starting a server. -->
             <plugin>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.6.1</version>
-                <executions>
-                    <execution>
-                        <id>unpack-gf</id>
-                        <goals>
-                            <goal>unpack</goal>
-                        </goals>
-                        <phase>pre-integration-test</phase>
-                        <configuration>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.glassfish.main.distributions</groupId>
-                                    <artifactId>glassfish</artifactId>
-                                    <version>${glassfish.version}</version>
-                                    <type>zip</type>
-                                    <overWrite>true</overWrite>
-                                    <outputDirectory>${project.build.directory}</outputDirectory>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                </executions>
+                <groupId>ee.omnifish.glassfish</groupId>
+                <artifactId>glassfish-maven-plugin</artifactId>
+                <version>2.2.5</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <version>${glassfish.version}</version>
+                    <edition>${glassfish.edition}</edition>
+                    <distribution>
+                        <url>${glassfish.url}</url>
+                    </distribution>
+                </configuration>
             </plugin>
 
             <plugin>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.6.0-M1</version>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.7.0</version>
+                <configuration>
+                    <dependenciesToScan>jakarta.tck:annotations-tck</dependenciesToScan>
+                    <includes>
+                        <include>**/*IT.java</include>
+                    </includes>
+                    <failIfNoTests>true</failIfNoTests>
+                    <trimStackTrace>false</trimStackTrace>
+                    <additionalClasspathElements>
+                        <additionalClasspathElement>${annotations.api.jar}</additionalClasspathElement>
+                    </additionalClasspathElements>
+                    <systemPropertyVariables>
+                        <jimage.dir>${jimage.dir}</jimage.dir>
+                        <sigTestClasspath>${annotations.api.jar}${path.separator}${jimage.dir}/java.base${path.separator}${jimage.dir}/java.rmi${path.separator}${jimage.dir}/java.sql${path.separator}${jimage.dir}/java.naming</sigTestClasspath>
+
+                        <!-- The TCK only checks annotations explicitly selected here. -->
+                        <ca.sig.generated>true</ca.sig.generated>
+                        <ca.sig.postconstruct>true</ca.sig.postconstruct>
+                        <ca.sig.priority>true</ca.sig.priority>
+                        <ca.sig.predestroy>true</ca.sig.predestroy>
+                        <ca.sig.resource>true</ca.sig.resource>
+                        <ca.sig.resources>true</ca.sig.resources>
+                        <ca.sig.securitydeclareroles>true</ca.sig.securitydeclareroles>
+                        <ca.sig.securitydenyall>true</ca.sig.securitydenyall>
+                        <ca.sig.securitypermitall>true</ca.sig.securitypermitall>
+                        <ca.sig.securityrolesallowed>true</ca.sig.securityrolesallowed>
+                        <ca.sig.securityrunas>true</ca.sig.securityrunas>
+                        <ca.sig.sqldatasourcedefinition>true</ca.sig.sqldatasourcedefinition>
+                        <ca.sig.sqldatasourcedefinitions>true</ca.sig.sqldatasourcedefinitions>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <artifactId>maven-surefire-report-plugin</artifactId>
+                <version>3.7.0</version>
+                <configuration>
+                    <!-- No JXR report to link the test classes to. -->
+                    <linkXRef>false</linkXRef>
+                </configuration>
                 <executions>
                     <execution>
-                        <id>sig-test</id>
+                        <id>post-unit-test</id>
                         <goals>
-                            <goal>integration-test</goal>
-                            <goal>verify</goal>
+                            <!-- Render the report without rerunning the test. -->
+                            <goal>report-only</goal>
                         </goals>
-                        <configuration>
-                            <dependenciesToScan>jakarta.tck:annotations-tck</dependenciesToScan>
-                            <systemPropertyVariables>
-                                <jimage.dir>
-                                    ${project.build.directory}/jdk11-bundle</jimage.dir>
-                                <sigTestClasspath>
-                                    ${project.build.directory}/${glassfish.toplevel.dir}/glassfish/modules/jakarta.annotation-api.jar:${project.build.directory}/jdk11-bundle/java.base:${project.build.directory}/jdk11-bundle/java.rmi:${project.build.directory}/jdk11-bundle/java.sql:${project.build.directory}/jdk11-bundle/java.naming</sigTestClasspath>
-                                <ca.sig.generated>true</ca.sig.generated>
-                                <ca.sig.managedbean>false</ca.sig.managedbean>
-                                <ca.sig.postconstruct>true</ca.sig.postconstruct>
-                                <ca.sig.priority>true</ca.sig.priority>
-                                <ca.sig.predestroy>true</ca.sig.predestroy>
-                                <ca.sig.resource>true</ca.sig.resource>
-                                <ca.sig.resources>true</ca.sig.resources>
-                                <ca.sig.securitydeclareroles>true</ca.sig.securitydeclareroles>
-                                <ca.sig.securitydenyall>true</ca.sig.securitydenyall>
-                                <ca.sig.securitypermitall>true</ca.sig.securitypermitall>
-                                <ca.sig.securityrolesallowed>true</ca.sig.securityrolesallowed>
-                                <ca.sig.securityrunas>true</ca.sig.securityrunas>
-                                <ca.sig.sqldatasourcedefinition>true</ca.sig.sqldatasourcedefinition>
-                                <ca.sig.sqldatasourcedefinitions>true</ca.sig.sqldatasourcedefinitions>
-                            </systemPropertyVariables>
-                        </configuration>
+                        <phase>test</phase>
                     </execution>
                 </executions>
             </plugin>
         </plugins>
     </build>
 
+    <profiles>
+        <profile>
+            <id>full</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <!-- The plugin defaults to the full edition. -->
+        </profile>
+
+        <profile>
+            <id>web</id>
+            <properties>
+                <glassfish.edition>web</glassfish.edition>
+            </properties>
+        </profile>
+
+        <profile>
+            <id>embedded</id>
+            <properties>
+                <glassfish.edition>embedded</glassfish.edition>
+                <annotations.api.jar>${project.build.directory}/dist/glassfish-embedded-all-${glassfish.version}.jar</annotations.api.jar>
+            </properties>
+        </profile>
+
+        <profile>
+            <id>embedded-web</id>
+            <properties>
+                <glassfish.edition>embedded-web</glassfish.edition>
+                <annotations.api.jar>${project.build.directory}/dist/glassfish-embedded-web-${glassfish.version}.jar</annotations.api.jar>
+            </properties>
+        </profile>
+    </profiles>
 </project>
