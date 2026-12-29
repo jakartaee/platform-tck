@@ -17,47 +17,209 @@
     <parent>
         <groupId>org.eclipse.ee4j</groupId>
         <artifactId>project</artifactId>
-        <version>2.0.3</version>
+        <version>2.0.6</version>
         <relativePath />
     </parent>
 
     <groupId>org.glassfish</groupId>
-    <artifactId>json-tck</artifactId>
-    <version>2.1.1</version>
-    <packaging>pom</packaging>
+    <artifactId>glassfish.jsonp-tck</artifactId>
+    <version>2.2.0-SNAPSHOT</version>
 
-    <modules>
-        <module>json-tck-tests</module>
-        <module>json-tck-tests-pluggability</module>
-    </modules>
+    <!--
+        The JSON-P TCK runs in Surefire's JVM. GlassFish supplies its JSON-P API and
+        provider, so these Java SE tests need no running Arquillian container.
+    -->
 
     <properties>
-        <glassfish.home>${glassfish.root}/glassfish8</glassfish.home>
-        <glassfish.root>${project.build.directory}</glassfish.root>
-        <glassfish.version>8.0.2</glassfish.version>
-        <tck.version>2.1.1</tck.version>
-
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <maven.compiler.release>21</maven.compiler.release>
+
+        <glassfish.version>9.0.0-SNAPSHOT</glassfish.version>
+        <tck.version>2.2.0-M1</tck.version>
+
+        <!-- Where the signature test extracts the JDK's modules to. -->
+        <jimage.dir>${project.build.directory}/jdk-bundle</jimage.dir>
     </properties>
 
-    <!-- The Junit5 test frameworks -->
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>org.junit</groupId>
-                <artifactId>junit-bom</artifactId>
-                <version>5.11.4</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.jboss.arquillian</groupId>
-                <artifactId>arquillian-bom</artifactId>
-                <version>1.9.3.Final</version>
+                <groupId>jakarta.json</groupId>
+                <artifactId>jakarta.json-tck</artifactId>
+                <version>${tck.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>jakarta.json</groupId>
+            <artifactId>jakarta.json-tck-tests</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.json</groupId>
+            <artifactId>jakarta.json-tck-tests-pluggability</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.tck</groupId>
+            <artifactId>sigtest-maven-plugin</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- The plugin provisions the selected edition and sets glassfish.home before testing. -->
+            <plugin>
+                <groupId>ee.omnifish.glassfish</groupId>
+                <artifactId>glassfish-maven-plugin</artifactId>
+                <version>2.2.5</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <version>${glassfish.version}</version>
+                    <edition>${glassfish.edition}</edition>
+                    <distribution>
+                        <url>${glassfish.url}</url>
+                    </distribution>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.7.0</version>
+                <configuration>
+                    <trimStackTrace>false</trimStackTrace>
+                    <failIfNoTests>true</failIfNoTests>
+
+                    <!-- The generator and reader tests log characters such as U+FFFF that XML forbids. -->
+                    <enableOutErrElements>false</enableOutErrElements>
+
+                    <systemPropertyVariables>
+                        <jimage.dir>${jimage.dir}</jimage.dir>
+                        <signature.sigTestClasspath>${glassfish.home}/glassfish/modules/jakarta.json-api.jar${path.separator}${jimage.dir}/java.base${path.separator}${jimage.dir}/java.rmi${path.separator}${jimage.dir}/java.sql${path.separator}${jimage.dir}/java.naming</signature.sigTestClasspath>
+                    </systemPropertyVariables>
+
+                    <additionalClasspathElements>
+                        <additionalClasspathElement>${glassfish.home}/glassfish/modules/jakarta.json-api.jar</additionalClasspathElement>
+                        <additionalClasspathElement>${glassfish.home}/glassfish/modules/parsson.jar</additionalClasspathElement>
+                    </additionalClasspathElements>
+                </configuration>
+                <!-- The pluggability jar registers its own JsonProvider via ServiceLoader.
+                     Keep it off the classpath when testing GlassFish's provider. -->
+                <executions>
+                    <execution>
+                        <id>default-test</id>
+                        <configuration>
+                            <dependenciesToScan>jakarta.json:jakarta.json-tck-tests</dependenciesToScan>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>jakarta.json:jakarta.json-api</classpathDependencyExclude>
+                                <classpathDependencyExclude>jakarta.json:jakarta.json-tck-tests-pluggability</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>pluggability</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <dependenciesToScan>jakarta.json:jakarta.json-tck-tests-pluggability</dependenciesToScan>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>jakarta.json:jakarta.json-api</classpathDependencyExclude>
+                                <classpathDependencyExclude>jakarta.json:jakarta.json-tck-tests</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <artifactId>maven-surefire-report-plugin</artifactId>
+                <version>3.7.0</version>
+                <configuration>
+                    <!-- No JXR report to link the test classes to. -->
+                    <linkXRef>false</linkXRef>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>post-unit-test</id>
+                        <goals>
+                            <!-- Render both suites without running them again. -->
+                            <goal>report-only</goal>
+                        </goals>
+                        <phase>test</phase>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>full</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <!-- The plugin defaults to the full edition. -->
+        </profile>
+
+        <profile>
+            <id>web</id>
+            <properties>
+                <glassfish.edition>web</glassfish.edition>
+            </properties>
+        </profile>
+
+        <!-- GlassFish Embedded bundles the API and provider in a single jar. -->
+        <profile>
+            <id>embedded</id>
+            <properties>
+                <glassfish.edition>embedded</glassfish.edition>
+                <glassfish.embedded.jar>${project.build.directory}/dist/glassfish-embedded-all-${glassfish.version}.jar</glassfish.embedded.jar>
+                <jsonp.api.jar>${project.build.directory}/jakarta.json-api.jar</jsonp.api.jar>
+            </properties>
+            <build>
+                <plugins>
+                    <!-- SigTest scans jakarta.json recursively. Isolate the embedded API so it
+                         doesn't report JSON-B classes as additions to JSON-P. -->
+                    <plugin>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.2.0</version>
+                        <executions>
+                            <execution>
+                                <id>extract-jsonp-api</id>
+                                <phase>process-test-classes</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <jar destfile="${jsonp.api.jar}">
+                                            <zipfileset src="${glassfish.embedded.jar}" includes="jakarta/json/**" excludes="jakarta/json/bind/**"/>
+                                        </jar>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <signature.sigTestClasspath>${jsonp.api.jar}${path.separator}${jimage.dir}/java.base${path.separator}${jimage.dir}/java.rmi${path.separator}${jimage.dir}/java.sql${path.separator}${jimage.dir}/java.naming</signature.sigTestClasspath>
+                            </systemPropertyVariables>
+                            <additionalClasspathElements combine.self="override">
+                                <additionalClasspathElement>${glassfish.embedded.jar}</additionalClasspathElement>
+                            </additionalClasspathElements>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
