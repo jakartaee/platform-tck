@@ -26,7 +26,7 @@
     </parent>
 
     <artifactId>runner</artifactId>
-    <name>Jakarta Dependency Injection TCK on Weld SE</name>
+    <name>Run Jakarta Dependency Injection TCK on Weld SE</name>
 
     <properties>
         <tck.test.di.version>2.0.2</tck.test.di.version>
