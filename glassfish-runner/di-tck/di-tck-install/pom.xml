@@ -29,6 +29,8 @@
     <artifactId>installer</artifactId>
     <version>2.0</version>
     <packaging>pom</packaging>
+    
+    <name>Install Jakarta Dependency Injection TCK on Weld SE</name>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>

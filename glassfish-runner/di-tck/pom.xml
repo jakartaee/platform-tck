@@ -28,14 +28,11 @@
     <artifactId>di-tck</artifactId>
     <version>5.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-
-    <properties>
-        <maven.compiler.release>21</maven.compiler.release>
-        <tck.test.di.version>2.0.2</tck.test.di.version>
-    </properties>
+    
+    <name>Jakarta Dependency Injection TCK parent</name>
 
     <modules>
-        <module>installer</module>
-        <module>runner</module>
+        <module>di-tck-install</module>
+        <module>di-tck-run</module>
     </modules>
 </project>
