@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Copyright (c) 2024  Contributors to the Eclipse Foundation.
+    Copyright (c) 2024, 2026 Contributors to the Eclipse Foundation.
     Copyright (c) 2022 Oracle and/or its affiliates. All rights reserved.
 
     This program and the accompanying materials are made available under the
@@ -21,7 +21,7 @@
     <parent>
         <groupId>org.eclipse.ee4j</groupId>
         <artifactId>project</artifactId>
-        <version>2.0.3</version>
+        <version>2.0.6</version>
         <relativePath />
     </parent>
 
@@ -31,51 +31,85 @@
     <packaging>pom</packaging>
 
     <properties>
-        <tck.home>${project.build.directory}/tck</tck.home>
-        <weld.version>6.0.1.Final</weld.version>
-        <maven.compiler.release>17</maven.compiler.release>
-        
+        <maven.compiler.release>21</maven.compiler.release>
         <tck.test.di.version>2.0.2</tck.test.di.version>
         <tck.test.di.file>jakarta.inject-tck-${tck.test.di.version}-bin.zip</tck.test.di.file>
         <tck.test.di.url>https://download.eclipse.org/jakartaee/dependency-injection/2.0/${tck.test.di.file}</tck.test.di.url>
+        <tck.home>${project.build.directory}/jakarta.inject-tck-${tck.test.di.version}</tck.home>
     </properties>
 
     <build>
         <plugins>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-antrun-plugin</artifactId>
-                <version>3.1.0</version>
+                <groupId>io.github.download-maven-plugin</groupId>
+                <artifactId>download-maven-plugin</artifactId>
+                <version>2.2.0</version>
                 <executions>
                     <execution>
-                        <id>pre-integration-test</id>
-                        <phase>pre-integration-test</phase>
+                        <id>download-di-tck</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>wget</goal>
+                        </goals>
+                        <configuration>
+                            <url>${tck.test.di.url}</url>
+                            <outputFileName>${tck.test.di.file}</outputFileName>
+                            <outputDirectory>${project.build.directory}</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.2.0</version>
+                <executions>
+                    <execution>
+                        <id>extract-di-tck-jars</id>
+                        <phase>generate-resources</phase>
                         <goals>
                             <goal>run</goal>
                         </goals>
                         <configuration>
                             <target>
-                                <!-- Download, unzip and rename TCK -->
-                                <get src="${tck.test.di.url}"
-                                     dest="${project.build.directory}/tck.zip"
-                                     skipexisting="true"/>
-                                <unzip src="${project.build.directory}/tck.zip"
-                                       dest="${project.build.directory}"/>
-                                <move file="${project.build.directory}/jakarta.inject-tck-${tck.test.di.version}"
-                                      tofile="${project.build.directory}/tck"/>
-
-                                <!-- Install the TCK into local Maven repository -->
-                                <exec executable="mvn">
-                                    <arg value="install:install-file"/>
-                                    <arg value="-Dfile=${project.build.directory}/tck/jakarta.inject-tck-${tck.test.di.version}.jar"/>
-                                </exec>
-
-                                <!-- Setup example/pom.xml for correct Weld version -->
-                                <replaceregexp file="${tck.home}/example/pom.xml"
-                                               match="&lt;weld.version>(.*)&lt;/weld.version>"
-                                               replace="&lt;weld.version>${weld.version}&lt;/weld.version>"
-                                               byline="true"/>
+                                <unzip src="${project.build.directory}/${tck.test.di.file}" dest="${project.build.directory}">
+                                    <patternset includes="**/*.jar"/>
+                                </unzip>
                             </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <artifactId>maven-install-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>install-di-tck</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>install-file</goal>
+                        </goals>
+                        <configuration>
+                            <file>${tck.home}/jakarta.inject-tck-${tck.test.di.version}.jar</file>
+                            <sources>${tck.home}/jakarta.inject-tck-${tck.test.di.version}-sources.jar</sources>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>install-di-tck-distribution</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>install-file</goal>
+                        </goals>
+                        <configuration>
+                            <groupId>jakarta.inject</groupId>
+                            <artifactId>jakarta.inject-tck</artifactId>
+                            <version>${tck.test.di.version}</version>
+                            <packaging>zip</packaging>
+                            <classifier>bin</classifier>
+                            <file>${project.build.directory}/${tck.test.di.file}</file>
+                            <!-- Keep the POM installed from the TCK JAR. -->
+                            <generatePom>false</generatePom>
                         </configuration>
                     </execution>
                 </executions>
