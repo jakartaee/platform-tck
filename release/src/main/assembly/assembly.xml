@@ -60,10 +60,6 @@
             <outputDirectory>guides</outputDirectory>
             <source>../tcks/apis/messaging/messaging-inside-container/docs/userguide/target/generated-docs/Jakarta-Messaging-TCK-Users-Guide.pdf</source>
         </file>
-        <file>
-            <outputDirectory>guides</outputDirectory>
-            <source>../tcks/apis/persistence/persistence-outside-container/docs/userguide/target/generated-docs/Jakarta-Persistence-TCK-Users-Guide.pdf</source>
-        </file>
         -->
     </files>
 

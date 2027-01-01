@@ -26,7 +26,6 @@ public class VersionRelease {
         SKIPPED_MODULES.add("core-profile-tck");
         SKIPPED_MODULES.add("expression-language-outside-container");
         SKIPPED_MODULES.add("messaging-outside-container");
-        SKIPPED_MODULES.add("persistence-outside-container");
         SKIPPED_MODULES.add("user_guides");
     }
 
